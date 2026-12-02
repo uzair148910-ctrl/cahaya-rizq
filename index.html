@@ -106,6 +106,8 @@
   .percuma{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 14px}
   .percuma span{background:#e7f6ec;color:#1b7a3d;border:1px solid #b9e2c6;border-radius:999px;padding:6px 10px;font-weight:700;font-size:13px;white-space:nowrap}
   .mula-btn{display:block;width:100%;padding:15px;font-size:16px;margin-top:4px}
+  .wa-alt{display:block;width:100%;box-sizing:border-box;margin-top:10px;padding:13px;border:2px solid #25d366;border-radius:12px;background:#fff;color:#128c4a;font-size:15px;font-weight:700;text-align:center;text-decoration:none}
+  .wa-alt:hover{background:#effbf3}
   #ovTesti img{max-width:100%;max-height:88vh;border-radius:10px;background:#fff}
   @media(max-width:560px){.grid{grid-template-columns:1fr}header h1{font-size:22px}}
 </style>
@@ -165,6 +167,7 @@
           <p class="testi-nota">Tekan gambar untuk besarkan. Maklumat peribadi client telah disembunyikan.</p>
         </div>
         <button type="button" class="pri mula-btn" onclick="mulaSemakan()">Buat Semakan Online &rarr;</button>
+        <a class="wa-alt" id="waSemakBtn" href="https://wa.me/601151247748?text=Salam%2C%20Saya%20nak%20semak%20kelayakan" target="_blank" rel="noopener">Takpe, saya nak buat semakan di WhatsApp</a>
       </div>
     </section>
 
@@ -1230,6 +1233,8 @@
   selepas('teruskanLayak', function () { jejak('ClickButton'); });
   selepas('teruskanInfo', function () { if (terbuka('p2')) jejak('AddToCart'); });          /* dokumen selesai dimuat naik */
   selepas('bukaPdpa', function () { if (terbuka('ov')) jejak('InitiateCheckout'); });        /* maklumat selesai diisi */
+  var waT = document.getElementById('waSemakBtn');
+  if (waT) waT.addEventListener('click', function () { jejak('Contact'); });            /* pilih semakan WhatsApp */
 
   /* SubmitForm hanya selepas server sahkan permohonan diterima. */
   var panggilAsal = window.panggil;
@@ -1330,6 +1335,8 @@
 
   var wa = document.getElementById('waBtn');
   if (wa) wa.addEventListener('click', function () { jejak('trackSingle', 'Contact'); });
+  var waS = document.getElementById('waSemakBtn');
+  if (waS) waS.addEventListener('click', function () { jejak('trackSingle', 'Contact'); });
 })();
 </script>
 </body>
