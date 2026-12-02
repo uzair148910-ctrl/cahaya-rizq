@@ -402,10 +402,25 @@
   </div>
 </div>
 
-<script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbxp-JyCwzq9wUAnWoz6PpOOYFknSlz6K-Yzbx9La6-FW1Xt4zOfS2py2UAlig0beTc1/exec';
   const DEMO = /[?&]demo=1/.test(location.search);
+  const AGEN = 'Uzair Consultant', TUJUAN = 'Semakan kelayakan pinjaman peribadi';
+
+  // pdf-lib (164 KB) dimuat hanya bila pemohon mula isi borang, bukan semasa halaman dibuka
+  let janjiPdfLib = null;
+  function muatPdfLib() {
+    if (window.PDFLib) return Promise.resolve();
+    if (janjiPdfLib) return janjiPdfLib;
+    janjiPdfLib = new Promise(function (res, rej) {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+      sc.onload = function () { res(); };
+      sc.onerror = function () { janjiPdfLib = null; rej(new Error('Sambungan internet lemah. Sila cuba lagi.')); };
+      document.head.appendChild(sc);
+    });
+    return janjiPdfLib;
+  }
   if (DEMO) document.getElementById('demo').style.display = 'block';
 
   // ---- Bulan payslip ikut tarikh gaji JANM (penjawat awam) ----
@@ -465,6 +480,7 @@
 
   // ---- Popup tapisan kelayakan ----
   function teruskanLayak() {
+    muatPdfLib().catch(function () {});
     document.getElementById('ovLayak').classList.remove('on');
     document.getElementById('p0').classList.remove('on');
     ke(1);
@@ -508,6 +524,7 @@
         const hasil = f.type.startsWith('image/') ? await kecilkan(f) : await bacaFail(f);
         if (hasil.bytes > MAKS_MB * 1024 * 1024) throw new Error('Fail terlalu besar (maks ' + MAKS_MB + 'MB).');
         if (hasil.type === 'application/pdf') {
+          await muatPdfLib();
           try { await PDFLib.PDFDocument.load(b64keBait(hasil.data), { ignoreEncryption: true }); }
           catch (e) { throw new Error('PDF ini tidak dapat dibaca (mungkin berkata laluan). Sila upload gambar/screenshot.'); }
         } else if (!/^image\/(jpeg|png)$/.test(hasil.type)) {
@@ -1009,7 +1026,7 @@
     halamanMaklumat(u.doc, u.F, info.data, info);
     // Kiraan manual: guna template tab BORANG (Sheet); jika gagal, guna halaman ganti
     let kir = null;
-    try { kir = await panggil('binaKiraan', { data: info.data, hasil: an && an.ok ? an.hasil : {} }); } catch (e) { kir = null; }
+    try { kir = await sediaKiraan(info.data); } catch (e) { kir = null; }
     if (kir && kir.ok && kir.pdf) {
       const src = await PDFLib.PDFDocument.load(b64keBait(kir.pdf));
       (await u.doc.copyPages(src, src.getPageIndices())).forEach(function (p) { u.doc.addPage(p); });
@@ -1029,6 +1046,9 @@
       tambahan = baitKeB64(await t.doc.save());
     }
 
+    if (icJpeg()) {
+      return { utama: baitKeB64(await u.doc.save()), tambahan: tambahan, ctos: null, kiraan: kiraKelayakan(an && an.ok ? an.hasil : null) };
+    }
     const c = await dokBaru('Borang CTOS', info);
     if (kir && kir.ok && kir.pdfCtos) {   // borang CTOS asal daripada template Sheet
       const srcC = await PDFLib.PDFDocument.load(b64keBait(kir.pdfCtos));
@@ -1045,9 +1065,39 @@
   const tick = document.getElementById('pdpaTick'), setuju = document.getElementById('setujuBtn');
   tick.addEventListener('change', function () { setuju.disabled = !tick.checked; });
 
+  // Kumpul jawapan borang (dipakai untuk kiraan awal & hantar)
+  function kumpulData() {
+    const f = document.getElementById('f'), data = { pdpa: true };
+    f.querySelectorAll('#p2 [name]').forEach(function (el) {
+      if (!adaSampingan() && el.closest('#kadSampingan')) return;
+      data[el.name] = el.value.trim();
+    });
+    data.adaPslipPasangan = Object.keys(failDigunakan()).some(function (k) { return /^pslipP/.test(k); }) ? 'Ya' : 'Tidak';
+    data.sSumber = jenisSampingan.value;
+    return data;
+  }
+  // Gambar IC (JPEG) dihantar terus ke server untuk Sheet CTOS (tak perlu PDF CTOS berasingan)
+  function icJpeg() {
+    const g = failDigunakan();
+    return (g.icDepan && g.icBelakang && g.icDepan.type === 'image/jpeg' && g.icBelakang.type === 'image/jpeg')
+      ? [g.icDepan.data, g.icBelakang.data] : null;
+  }
+  // Kiraan (template Sheet → PDF) dimulakan sebaik PDPA dibuka, supaya siap sebelum pemohon tekan Setuju
+  let kiraan = null, kiraanKunci = '';
+  function sediaKiraan(data) {
+    const kunci = JSON.stringify([data.nama, data.ic, data.telefon, data.jabatan, data.alamatSekarang, data.tarafJawatan, data.pGajiBersih, kunciPayslip(), !!icJpeg()]);
+    if (kiraan && kunci === kiraanKunci) return kiraan;
+    kiraanKunci = kunci;
+    kiraan = mulaAnalisa().then(function (an) {
+      return panggil('binaKiraan', { data: data, hasil: an && an.ok ? an.hasil : {}, tanpaCtos: !!icJpeg() });
+    }).catch(function () { return null; });
+    return kiraan;
+  }
+
   function bukaPdpa() {
     if (!semakDokumen()) { ke(1); return; }
     if (!semakBorang()) return;
+    if (!DEMO) { sediaKiraan(kumpulData()); muatPdfLib().catch(function () {}); }
     const f = document.getElementById('f');
     document.getElementById('pdNama').textContent = f.nama.value.trim();
     document.getElementById('pdIc').textContent = f.ic.value.replace(/\D/g, '');
@@ -1072,23 +1122,30 @@
     });
   }
 
+  // No. Rujukan & masa persetujuan dijana di sini (jimat satu panggilan server)
+  function sesiBaru() {
+    const bhg = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date()).forEach(function (p) { bhg[p.type] = p.value; });
+    const n = new Uint32Array(1); (window.crypto || window.msCrypto).getRandomValues(n);
+    return {
+      noRujukan: 'CRA-' + bhg.year.slice(2) + bhg.month + bhg.day + '-' + (100000 + n[0] % 900000),
+      masa: bhg.day + '/' + bhg.month + '/' + bhg.year + ' ' + bhg.hour + ':' + bhg.minute + ':' + bhg.second,
+      agen: AGEN, tujuan: TUJUAN
+    };
+  }
+
   async function hantar() {
     if (!tick.checked) return;
-    const f = document.getElementById('f'), data = { pdpa: true };
-    f.querySelectorAll('#p2 [name]').forEach(function (el) {
-      if (!adaSampingan() && el.closest('#kadSampingan')) return;
-      data[el.name] = el.value.trim();
-    });
-    data.adaPslipPasangan = Object.keys(failDigunakan()).some(function (k) { return /^pslipP/.test(k); }) ? 'Ya' : 'Tidak';
-    data.sSumber = jenisSampingan.value;
+    const data = kumpulData();
 
     const status = function (t) { setuju.innerHTML = '<span class="spin"></span>' + t; };
     setuju.disabled = true; document.getElementById('m3').textContent = '';
     try {
-      if (!window.PDFLib) throw new Error('Sambungan internet lemah. Sila muat semula halaman.');
       status('Menyediakan…');
-      const sesi = await panggil('mulaPermohonan');
-      data.noRujukan = sesi.noRujukan;
+      await muatPdfLib();
+      const sesi = DEMO ? await panggil('mulaPermohonan') : sesiBaru();
+      data.noRujukan = sesi.noRujukan; data.masaPdpa = sesi.masa;
       status('Menyemak payslip…');
       const an = await mulaAnalisa();
       status('Menyediakan dokumen…');
@@ -1096,10 +1153,17 @@
         telefon: data.telefon, nama: data.nama, ic: data.ic.replace(/\D/g, ''),
         agen: sesi.agen, tujuan: sesi.tujuan, masa: sesi.masa, noRujukan: sesi.noRujukan, data: data
       }, an);
-      data.pdf = p.utama; data.pdfTambahan = p.tambahan; data.pdfCtos = p.ctos;
+      data.pdf = p.utama; data.pdfTambahan = p.tambahan; data.pdfCtos = p.ctos; data.icJpeg = icJpeg();
       data.kiraan = { gajiKasar: p.kiraan.gajiKasar, potongan: p.kiraan.potongan, k60: p.kiraan.k60, k80: p.kiraan.k80, pct: p.kiraan.pct };
       status('Menghantar… jangan tutup halaman');
       const r = await panggil('hantarPermohonan', data);
+      // CTOS, CRA & emel disiapkan oleh server di latar — pemohon tidak perlu menunggu
+      if (!DEMO) {
+        try {
+          fetch(API_URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ fn: 'selesaikanPermohonan', arg: { noRujukan: r.noRujukan } }) }).catch(function () {});
+        } catch (e) {}
+      }
       const wa = pautanWa(r.noRujukan, data.nama);
       document.getElementById('waBtn').href = wa;
       tutupPdpa(); document.getElementById('ref').textContent = r.noRujukan; ke(3);
