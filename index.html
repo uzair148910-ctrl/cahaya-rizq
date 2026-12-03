@@ -108,6 +108,9 @@
   .mula-btn{display:block;width:100%;padding:15px;font-size:16px;margin-top:4px}
   .wa-alt{display:block;width:100%;box-sizing:border-box;margin-top:10px;padding:13px;border:2px solid #25d366;border-radius:12px;background:#fff;color:#128c4a;font-size:15px;font-weight:700;text-align:center;text-decoration:none}
   .wa-alt:hover{background:#effbf3}
+  .pilih3{display:flex;flex-direction:column;gap:8px}
+  .pilih3 .pri,.pilih3 .sec{width:100%;flex:none}
+  .pilih3 .wa-alt{margin-top:0;font-size:16px;padding:12px}
   #ovTesti img{max-width:100%;max-height:88vh;border-radius:10px;background:#fff}
   @media(max-width:560px){.grid{grid-template-columns:1fr}header h1{font-size:22px}}
 </style>
@@ -167,7 +170,6 @@
           <p class="testi-nota">Tekan gambar untuk besarkan. Maklumat peribadi client telah disembunyikan.</p>
         </div>
         <button type="button" class="pri mula-btn" onclick="mulaSemakan()">Buat Semakan Online &rarr;</button>
-        <a class="wa-alt" id="waSemakBtn" href="https://wa.me/601151247748?text=Salam%2C%20Saya%20nak%20semak%20kelayakan" target="_blank" rel="noopener">Takpe, saya nak buat semakan di WhatsApp</a>
       </div>
     </section>
 
@@ -354,9 +356,10 @@
     </div>
     <div class="foot">
       <p style="margin:0 0 12px;font-size:14px;font-weight:600">Adakah anda kakitangan dalam kategori LAYAK di atas?</p>
-      <div class="btns">
-        <button type="button" class="sec" onclick="batalLayak()">Batal</button>
+      <div class="pilih3">
         <button type="button" class="pri" onclick="teruskanLayak()">Ya, Teruskan</button>
+        <a class="wa-alt" id="waSemakBtn" href="https://wa.me/601151247748?text=Salam%2C%20Saya%20nak%20semak%20kelayakan" target="_blank" rel="noopener">Ya, tapi saya prefer WhatsApp</a>
+        <button type="button" class="sec" onclick="batalLayak()">Batal, saya bukan kategori layak</button>
       </div>
     </div>
   </div>
